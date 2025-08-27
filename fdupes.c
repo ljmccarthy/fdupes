@@ -76,6 +76,7 @@ struct log_info *loginfo;
 typedef enum {
   ORDER_MTIME = 0,
   ORDER_CTIME,
+  ORDER_SIZE,
   ORDER_NAME
 } ordertype_t;
 
@@ -1269,6 +1270,16 @@ int sort_pairs_by_mtime(file_t *f1, file_t *f2)
     return sort_pairs_by_ctime(f1, f2);
 }
 
+int sort_pairs_by_size(file_t *f1, file_t *f2)
+{
+  if (f1->size < f2->size)
+    return !ISFLAG(flags, F_REVERSE) ? -1 : 1;
+  else if (f1->size > f2->size)
+    return !ISFLAG(flags, F_REVERSE) ? 1 : -1;
+
+  return 0;
+}
+
 int sort_pairs_by_filename(file_t *f1, file_t *f2)
 {
   int strvalue = strcmp(f1->d_name, f2->d_name);
@@ -1460,7 +1471,8 @@ void help_text()
   printf("                         permission bits as duplicates\n");
   printf(" -o --order=BY           select sort order for output and deleting; by file\n");
   printf("                         modification time (BY='time'; default), status\n");
-  printf("                         change time (BY='ctime'), or filename (BY='name')\n");
+  printf("                         change time (BY='ctime'), size (BY='size') or\n");
+  printf("                         filename (BY='name')\n");
   printf(" -i --reverse            reverse order while sorting\n");
   printf(" -l --log=LOGFILE        log file deletion choices to LOGFILE\n");
   printf(" -v --version            display fdupes version\n");
@@ -1653,6 +1665,8 @@ int main(int argc, char **argv) {
         ordertype = ORDER_MTIME;
       } else if (!strcasecmp("ctime", optarg)) {
         ordertype = ORDER_CTIME;
+      } else if (!strcasecmp("size", optarg)) {
+        ordertype = ORDER_SIZE;
       } else {
         errormsg("invalid value for --order: '%s'\n", optarg);
         exit(1);
@@ -1891,12 +1905,14 @@ int main(int argc, char **argv) {
           deletesuccessor(match, curfile, confirmmatch(file1, file2),
               ordertype == ORDER_MTIME ? sort_pairs_by_mtime :
               ordertype == ORDER_CTIME ? sort_pairs_by_ctime :
+              ordertype == ORDER_SIZE  ? sort_pairs_by_size :
                                          sort_pairs_by_filename, loginfo );
       }
       else if (ISFLAG(flags, F_DEFERCONFIRMATION) || ISFLAG(flags, F_QUICKSUMMARY) || confirmmatch(file1, file2))
         registerpair(match, curfile,
             ordertype == ORDER_MTIME ? sort_pairs_by_mtime :
             ordertype == ORDER_CTIME ? sort_pairs_by_ctime :
+            ordertype == ORDER_SIZE  ? sort_pairs_by_size :
                                        sort_pairs_by_filename );
 
       fclose(file1);
